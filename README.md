@@ -2,47 +2,78 @@
 
 A modular, evidence-led research framework for global equity-market monitoring and intraday trade-setup assessment.
 
-## Purpose
+## Project status
 
-The project organises market research into reusable Skills. It is designed to help an analyst move from a broad market scan to instrument-level research, news verification, risk review and post-trade learning.
+The repository now contains the research Skills and an initial deployable monitoring service. The service can poll configured symbols through Twelve Data, persist quotes in SQLite, and send threshold alerts through Telegram when credentials are configured.
 
-**Current scope:** research and decision support. These files do not themselves connect to live market feeds, run continuously, send Telegram alerts, connect to a broker, backtest strategies or place trades. Those capabilities require separately implemented and tested services.
+**Not implemented:** autonomous trading, broker connectivity, order placement, portfolio execution, strategy backtesting, multi-provider failover, or a managed cloud deployment. The service is a monitoring foundation and must be validated before relying on it.
 
-## Skills
+## Research Skills
 
-- [Global market scan](skills/global-market-scan/SKILL.md) — session context, macro drivers and watchlists.
-- [Technical analysis](skills/technical-analysis/SKILL.md) — price structure, trend, momentum and scenarios.
-- [Fundamental research](skills/fundamental-research/SKILL.md) — company filings, financial quality and valuation context.
-- [News and sentiment](skills/news-sentiment/SKILL.md) — catalyst verification and source-quality assessment.
-- [Risk review](skills/risk-review/SKILL.md) — position-sizing inputs, exposure and downside scenarios.
-- [Trade setup review](skills/trade-setup-review/SKILL.md) — conditional synthesis of evidence into a setup assessment.
-- [Performance review](skills/performance-review/SKILL.md) — trade-log analysis and process improvement.
+- [Global market scan](skills/global-market-scan/SKILL.md)
+- [Technical analysis](skills/technical-analysis/SKILL.md)
+- [Fundamental research](skills/fundamental-research/SKILL.md)
+- [News and sentiment](skills/news-sentiment/SKILL.md)
+- [Risk review](skills/risk-review/SKILL.md)
+- [Trade setup review](skills/trade-setup-review/SKILL.md)
+- [Performance review](skills/performance-review/SKILL.md)
 
-## Operating principles
+## Execution infrastructure
 
-1. Time-stamp every market observation and state the relevant exchange session and time zone.
-2. Identify the instrument, ticker, exchange, currency and data interval.
-3. Prefer primary sources: exchange notices, regulatory filings, company disclosures and official economic releases.
-4. Separate verified facts, estimates, interpretations and unverified reports.
-5. State data freshness, missing inputs and material uncertainty.
-6. Do not fabricate prices, volume, indicators, news, filings or backtest results.
-7. Treat risk review as a gate, not a formality. If required inputs are missing, return an incomplete assessment.
-8. Do not execute orders or imply that a trade has been placed.
+- **API:** FastAPI service with health, watchlist, latest-quote and manual-scan endpoints.
+- **Scheduler:** APScheduler polls the configured watchlist at a configurable interval.
+- **Market data:** Twelve Data quote API adapter. A valid API key and a plan that permits the requested symbols/call frequency are required.
+- **Storage:** SQLite database persisted in a Docker volume.
+- **Alerts:** Telegram Bot API with configurable percentage threshold and per-symbol cooldown.
+- **Deployment:** Dockerfile and Docker Compose.
+- **CI:** GitHub Actions installs dependencies, compiles the Python modules and runs tests.
 
-## Suggested research flow
+## Deploy on a managed host
 
-1. Run a global market scan.
-2. Identify instruments and catalysts for further research.
-3. Verify relevant news and company information.
-4. Assess technical structure on the intended timeframe.
-5. Complete the risk review with explicit account and instrument inputs.
-6. Produce a conditional trade-setup review.
-7. Record outcomes and conduct periodic performance reviews.
+This repository does not provision cloud infrastructure by itself. Choose a managed container host that supports Docker, persistent volumes, environment secrets and outbound HTTPS. Configure the following values in the host's secret/environment settings:
 
-## Implementation roadmap
+| Variable | Purpose |
+|---|---|
+| `TWELVEDATA_API_KEY` | Twelve Data API key |
+| `TELEGRAM_BOT_TOKEN` | Telegram bot token |
+| `TELEGRAM_CHAT_ID` | Destination chat or channel ID |
+| `API_ACCESS_TOKEN` | Protects manual scan endpoint |
+| `WATCHLIST` | Comma-separated provider-supported symbols |
+| `SCAN_INTERVAL_SECONDS` | Poll interval; minimum 60 seconds |
+| `ALERT_THRESHOLD_PERCENT` | Absolute percentage move that triggers an alert |
+| `ALERT_COOLDOWN_MINUTES` | Per-symbol alert cooldown |
+| `DATABASE_PATH` | SQLite file path; use persistent storage |
 
-The Skills are the research layer only. A production deployment still needs licensed or otherwise authorised market-data providers, ingestion and normalisation, persistent storage, scheduling/orchestration, monitoring, alert delivery, security and secrets management, testing, and (only if separately approved) broker integration. Validate each component independently before enabling live use.
+Never put real credentials in GitHub source files, issue comments, screenshots or logs. Start with `.env.example` for local configuration, but keep the actual `.env` file untracked.
 
-## Safety and limitations
+### Local Docker run
 
-This project is not investment advice and does not guarantee accuracy or returns. Intraday trading can result in rapid losses. Use current, independently verified data and human oversight. Never expose API keys, broker credentials, account identifiers or other secrets in repository files or logs.
+1. Copy `.env.example` to `.env`.
+2. Add valid Twelve Data and Telegram credentials to `.env`.
+3. Set a long random `API_ACCESS_TOKEN`.
+4. Run `docker compose up --build -d`.
+5. Check `http://localhost:8000/health`.
+
+The container uses a persistent Docker volume for SQLite data. Back up that volume. For production, configure the host's persistent disk at `/data`.
+
+## API
+
+- `GET /health` — service status and trading-disabled flag.
+- `GET /watchlist` — configured symbols.
+- `GET /quotes/latest` — latest stored quote per symbol.
+- `POST /scan/now` — request an immediate scan. If `API_ACCESS_TOKEN` is configured, send `Authorization: Bearer <token>`.
+
+The first scheduled scan occurs after the configured interval. Manual scan requests can be used for a controlled initial check.
+
+## Operating principles and limitations
+
+1. Time-stamp observations and preserve provider/source timestamps.
+2. Confirm each symbol is valid for the configured market-data provider.
+3. Respect provider quotas, exchange entitlements and data licensing terms.
+4. Treat provider data as an input, not a guaranteed executable price.
+5. Alert messages are informational and are not trade recommendations.
+6. If credentials or data are missing, report an error; never fabricate a quote.
+7. Keep broker integration and all order execution disabled until separately designed, authorised, tested and reviewed.
+8. Add monitoring, backups, secret rotation, rate-limit handling and provider failover before production-critical use.
+
+This project is not investment advice and does not guarantee accuracy or returns. Intraday trading can result in rapid losses.
