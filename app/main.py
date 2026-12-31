@@ -25,7 +25,7 @@ app = FastAPI(title="Market Intelligence AI", version="0.1.0", lifespan=lifespan
 
 def _authorise(authorization: str | None):
     if not API_ACCESS_TOKEN:
-        return
+        raise HTTPException(status_code=503, detail="Manual scan is disabled until API_ACCESS_TOKEN is configured")
     supplied = (authorization or "").removeprefix("Bearer ").strip()
     if not secrets.compare_digest(supplied, API_ACCESS_TOKEN):
         raise HTTPException(status_code=401, detail="Invalid API token")
