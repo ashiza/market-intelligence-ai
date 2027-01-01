@@ -19,7 +19,9 @@ def watchlist() -> list[str]:
 TWELVEDATA_API_KEY = os.getenv("TWELVEDATA_API_KEY", "")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
-DATABASE_PATH = os.getenv("DATABASE_PATH", "/data/market_intelligence.db")
+# Use the container's writable temporary filesystem by default. Hosts with
+# persistent storage can override this, for example with /data/market_intelligence.db.
+DATABASE_PATH = os.getenv("DATABASE_PATH", "/tmp/market_intelligence.db")
 SCAN_INTERVAL_SECONDS = max(60, _int("SCAN_INTERVAL_SECONDS", 300))
 ALERT_THRESHOLD_PERCENT = abs(_float("ALERT_THRESHOLD_PERCENT", 2.0))
 ALERT_COOLDOWN_MINUTES = max(1, _int("ALERT_COOLDOWN_MINUTES", 60))
