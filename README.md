@@ -4,9 +4,9 @@ A modular, evidence-led research framework for global equity-market monitoring a
 
 ## Project status
 
-The repository now contains the research Skills and an initial deployable monitoring service. The service can poll configured symbols through Twelve Data, persist quotes in SQLite, and send threshold alerts through Telegram when credentials are configured.
+The repository contains research Skills and a deployable monitoring service. The service can poll configured symbols through Twelve Data, store quotes in SQLite, and send threshold alerts through Telegram when credentials are configured.
 
-**Not implemented:** autonomous trading, broker connectivity, order placement, portfolio execution, strategy backtesting, multi-provider failover, or a managed cloud deployment. The service is a monitoring foundation and must be validated before relying on it.
+**Not implemented:** autonomous trading, broker connectivity, order placement, portfolio execution, strategy backtesting, or multi-provider failover. The service is a monitoring and research foundation and must be validated before relying on it.
 
 ## Research Skills
 
@@ -22,31 +22,41 @@ The repository now contains the research Skills and an initial deployable monito
 
 - **API:** FastAPI service with health, watchlist, latest-quote and manual-scan endpoints.
 - **Scheduler:** APScheduler polls the configured watchlist at a configurable interval.
-- **Market data:** Twelve Data quote API adapter. A valid API key and a plan that permits the requested symbols/call frequency are required.
-- **Storage:** SQLite database persisted in a Docker volume.
+- **Market data:** Twelve Data quote API adapter. A valid API key and a plan that permits the requested symbols and call frequency are required.
+- **Storage:** SQLite. Persistent storage is recommended; a temporary writable path is supported for a first deployment without a volume.
 - **Alerts:** Telegram Bot API with configurable percentage threshold and per-symbol cooldown.
-- **Deployment:** Dockerfile and Docker Compose.
+- **Deployment:** Dockerfile and Docker Compose. The container honours the host-provided `PORT` variable and defaults to port 8000 locally.
 - **CI:** GitHub Actions installs dependencies, compiles the Python modules and runs tests.
 
-## Deploy on a managed host
+## Railway deployment
 
-This repository does not provision cloud infrastructure by itself. Choose a managed container host that supports Docker, persistent volumes, environment secrets and outbound HTTPS. Configure the following values in the host's secret/environment settings:
+1. Connect this GitHub repository to a Railway service and deploy from the `main` branch.
+2. In the service's **Variables** tab, configure the variables in the table below. Do not commit real credentials to GitHub.
+3. If you previously set `DATABASE_PATH=/data/market_intelligence.db` but have not attached a Railway volume, change it to `/tmp/market_intelligence.db` or remove the variable so the application default is used.
+4. In **Settings → Networking**, generate a public domain if you need to call the API from outside Railway.
+5. Check the public `/health` endpoint after the new deployment becomes active.
+
+**No Railway volume is required for this initial deployment.** The default SQLite path is `/tmp/market_intelligence.db`, which is writable without adding a volume. This is temporary storage: quote history and alert-cooldown records can be lost when the container is restarted or redeployed. Add a Railway volume mounted at `/data` later, then set `DATABASE_PATH=/data/market_intelligence.db` for persistent storage.
+
+Railway supplies the `PORT` environment variable; the Dockerfile now uses it automatically. Do not hard-code a separate port unless the hosting provider specifically requires it.
+
+## Environment variables
 
 | Variable | Purpose |
 |---|---|
 | `TWELVEDATA_API_KEY` | Twelve Data API key |
 | `TELEGRAM_BOT_TOKEN` | Telegram bot token |
 | `TELEGRAM_CHAT_ID` | Destination chat or channel ID |
-| `API_ACCESS_TOKEN` | Protects manual scan endpoint |
+| `API_ACCESS_TOKEN` | Protects the manual scan endpoint |
 | `WATCHLIST` | Comma-separated provider-supported symbols |
 | `SCAN_INTERVAL_SECONDS` | Poll interval; minimum 60 seconds |
 | `ALERT_THRESHOLD_PERCENT` | Absolute percentage move that triggers an alert |
 | `ALERT_COOLDOWN_MINUTES` | Per-symbol alert cooldown |
-| `DATABASE_PATH` | SQLite file path; use persistent storage |
+| `DATABASE_PATH` | SQLite file path; use `/data/market_intelligence.db` when a persistent volume is mounted |
 
-Never put real credentials in GitHub source files, issue comments, screenshots or logs. Start with `.env.example` for local configuration, but keep the actual `.env` file untracked.
+Never put real credentials in GitHub source files, issue comments, screenshots or logs. Keep the actual `.env` file untracked. Do not paste API keys or bot tokens into chat.
 
-### Local Docker run
+## Local Docker run
 
 1. Copy `.env.example` to `.env`.
 2. Add valid Twelve Data and Telegram credentials to `.env`.
@@ -54,14 +64,14 @@ Never put real credentials in GitHub source files, issue comments, screenshots o
 4. Run `docker compose up --build -d`.
 5. Check `http://localhost:8000/health`.
 
-The container uses a persistent Docker volume for SQLite data. Back up that volume. For production, configure the host's persistent disk at `/data`.
+Docker Compose mounts a persistent volume at `/data` and sets the database path accordingly. Back up that volume.
 
 ## API
 
 - `GET /health` — service status and trading-disabled flag.
 - `GET /watchlist` — configured symbols.
 - `GET /quotes/latest` — latest stored quote per symbol.
-- `POST /scan/now` — request an immediate scan. If `API_ACCESS_TOKEN` is configured, send `Authorization: Bearer <token>`.
+- `POST /scan/now` — request an immediate scan using `Authorization: Bearer <API_ACCESS_TOKEN>`.
 
 The first scheduled scan occurs after the configured interval. Manual scan requests can be used for a controlled initial check.
 
