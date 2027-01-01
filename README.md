@@ -4,9 +4,9 @@ A modular, evidence-led research framework for global equity-market monitoring a
 
 ## Project status
 
-The repository contains research Skills and a deployable monitoring service. The service can poll configured symbols through Twelve Data, store quotes in SQLite, and send threshold alerts through Telegram when credentials are configured.
+The deployed service monitors configured symbols through Twelve Data, stores quotes in SQLite, sends threshold alerts through Telegram when configured, and exposes a read-only decision board. The decision engine is deliberately fail-closed: quote-only data produces **NO TRADE — INSUFFICIENT DATA**. It cannot produce a TRADE outcome until the missing evidence and risk gates are implemented and validated.
 
-**Not implemented:** autonomous trading, broker connectivity, order placement, portfolio execution, strategy backtesting, or multi-provider failover. The service is a monitoring and research foundation and must be validated before relying on it.
+**Not implemented:** autonomous trading, broker connectivity, order placement, portfolio execution, strategy backtesting, or multi-provider failover. The dashboard is decision-support infrastructure, not an execution platform.
 
 ## Research Skills
 
@@ -18,27 +18,39 @@ The repository contains research Skills and a deployable monitoring service. The
 - [Trade setup review](skills/trade-setup-review/SKILL.md)
 - [Performance review](skills/performance-review/SKILL.md)
 
-## Execution infrastructure
+## Current execution infrastructure
 
-- **API:** FastAPI service with health, watchlist, latest-quote and manual-scan endpoints.
+- **API:** FastAPI health, watchlist, quote, decision, dashboard and authenticated manual-scan endpoints.
+- **Dashboard:** `/dashboard` displays each symbol's decision, latest quote, quote age and missing evidence checks.
+- **Decision API:** `/decisions` returns structured per-symbol assessments. Current quote-only service returns NO TRADE / INSUFFICIENT DATA; this is intentional.
 - **Scheduler:** APScheduler polls the configured watchlist at a configurable interval.
-- **Market data:** Twelve Data quote API adapter. A valid API key and a plan that permits the requested symbols and call frequency are required.
+- **Market data:** Twelve Data quote API adapter. A valid API key and a plan that permits requested symbols and call frequency are required.
 - **Storage:** SQLite. Persistent storage is recommended; a temporary writable path is supported for a first deployment without a volume.
 - **Alerts:** Telegram Bot API with configurable percentage threshold and per-symbol cooldown.
-- **Deployment:** Dockerfile and Docker Compose. The container honours the host-provided `PORT` variable and defaults to port 8000 locally.
-- **CI:** GitHub Actions installs dependencies, compiles the Python modules and runs tests.
+- **Deployment:** Dockerfile and Docker Compose; container honours host-provided `PORT`.
+- **CI:** GitHub Actions installs dependencies, compiles Python modules and runs tests.
+
+## Decision gates
+
+A TRADE assessment is intentionally blocked until all of the following are available and validated for the same instrument and relevant time window:
+
+1. Fresh, timestamped intraday OHLCV history and calculated technical indicators.
+2. Verified news/catalyst and market-session context.
+3. Spread, liquidity and execution-cost assessment.
+4. Explicit account equity, risk budget, position exposure, instrument multiplier and currency basis.
+5. A defined conditional setup, confirmation and invalidation logic.
+
+Missing, stale or contradictory evidence must result in NO TRADE. A future TRADE label will mean only that the configured decision rules passed; it will not mean an order was placed or guarantee an outcome.
 
 ## Railway deployment
 
 1. Connect this GitHub repository to a Railway service and deploy from the `main` branch.
-2. In the service's **Variables** tab, configure the variables in the table below. Do not commit real credentials to GitHub.
-3. If you previously set `DATABASE_PATH=/data/market_intelligence.db` but have not attached a Railway volume, change it to `/tmp/market_intelligence.db` or remove the variable so the application default is used.
-4. In **Settings → Networking**, generate a public domain if you need to call the API from outside Railway.
-5. Check the public `/health` endpoint after the new deployment becomes active.
+2. In the service's **Variables** tab, configure the variables below. Never commit real credentials.
+3. If `DATABASE_PATH=/data/market_intelligence.db` is set without a Railway volume, change it to `/tmp/market_intelligence.db` or remove it.
+4. In **Settings → Networking**, generate a public domain.
+5. Open `https://YOUR-RAILWAY-DOMAIN/health` to confirm service health, then `https://YOUR-RAILWAY-DOMAIN/dashboard` for the decision board.
 
-**No Railway volume is required for this initial deployment.** The default SQLite path is `/tmp/market_intelligence.db`, which is writable without adding a volume. This is temporary storage: quote history and alert-cooldown records can be lost when the container is restarted or redeployed. Add a Railway volume mounted at `/data` later, then set `DATABASE_PATH=/data/market_intelligence.db` for persistent storage.
-
-Railway supplies the `PORT` environment variable; the Dockerfile now uses it automatically. Do not hard-code a separate port unless the hosting provider specifically requires it.
+No Railway volume is required for initial deployment. The default SQLite path is temporary and quote history and alert cooldown records may be lost after restart/redeployment. For persistence, attach a volume mounted at `/data` and set `DATABASE_PATH=/data/market_intelligence.db`.
 
 ## Environment variables
 
@@ -52,38 +64,27 @@ Railway supplies the `PORT` environment variable; the Dockerfile now uses it aut
 | `SCAN_INTERVAL_SECONDS` | Poll interval; minimum 60 seconds |
 | `ALERT_THRESHOLD_PERCENT` | Absolute percentage move that triggers an alert |
 | `ALERT_COOLDOWN_MINUTES` | Per-symbol alert cooldown |
-| `DATABASE_PATH` | SQLite file path; use `/data/market_intelligence.db` when a persistent volume is mounted |
+| `DATABASE_PATH` | SQLite file path |
 
-Never put real credentials in GitHub source files, issue comments, screenshots or logs. Keep the actual `.env` file untracked. Do not paste API keys or bot tokens into chat.
-
-## Local Docker run
-
-1. Copy `.env.example` to `.env`.
-2. Add valid Twelve Data and Telegram credentials to `.env`.
-3. Set a long random `API_ACCESS_TOKEN`.
-4. Run `docker compose up --build -d`.
-5. Check `http://localhost:8000/health`.
-
-Docker Compose mounts a persistent volume at `/data` and sets the database path accordingly. Back up that volume.
+Never put real credentials in GitHub source files, issue comments, screenshots or logs. Keep actual secrets in Railway Variables.
 
 ## API
 
 - `GET /health` — service status and trading-disabled flag.
 - `GET /watchlist` — configured symbols.
 - `GET /quotes/latest` — latest stored quote per symbol.
-- `POST /scan/now` — request an immediate scan using `Authorization: Bearer <API_ACCESS_TOKEN>`.
+- `GET /decisions` — structured decision assessments.
+- `GET /dashboard` — browser dashboard.
+- `POST /scan/now` — immediate scan with `Authorization: Bearer <API_ACCESS_TOKEN>`.
 
 The first scheduled scan occurs after the configured interval. Manual scan requests can be used for a controlled initial check.
 
-## Operating principles and limitations
+## Operating principles
 
-1. Time-stamp observations and preserve provider/source timestamps.
-2. Confirm each symbol is valid for the configured market-data provider.
+1. Timestamp observations and preserve provider/source timestamps.
+2. Confirm each symbol is valid for the configured provider.
 3. Respect provider quotas, exchange entitlements and data licensing terms.
 4. Treat provider data as an input, not a guaranteed executable price.
-5. Alert messages are informational and are not trade recommendations.
-6. If credentials or data are missing, report an error; never fabricate a quote.
-7. Keep broker integration and all order execution disabled until separately designed, authorised, tested and reviewed.
-8. Add monitoring, backups, secret rotation, rate-limit handling and provider failover before production-critical use.
-
-This project is not investment advice and does not guarantee accuracy or returns. Intraday trading can result in rapid losses.
+5. Never fabricate quotes, indicators, catalysts or risk inputs.
+6. Keep broker integration and order execution disabled until separately designed, authorised, tested and reviewed.
+7. Intraday trading can result in rapid losses. This project is not investment advice and does not guarantee accuracy or returns.
