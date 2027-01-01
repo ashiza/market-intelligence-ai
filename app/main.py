@@ -5,7 +5,8 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from . import storage
-from .config import (SCAN_INTERVAL_SECONDS, API_ACCESS_TOKEN, watchlist,\n                     MARKET_SCOPE, STRATEGY_MODES, RESEARCH_EVIDENCE)
+from .config import (SCAN_INTERVAL_SECONDS, API_ACCESS_TOKEN, watchlist,
+                     MARKET_SCOPE, STRATEGY_MODES, RESEARCH_EVIDENCE)
 from .monitor import run_scan
 from .decision import latest_decisions
 
@@ -36,11 +37,14 @@ def _authorise(authorization: str | None):
 async def health():
     return {"status": "ok", "service": "market-intelligence-ai",
             "trading_enabled": False, "decision_engine": "fail-closed-v1",
-            "scheduler_interval_seconds": SCAN_INTERVAL_SECONDS,\n            "market_scope": MARKET_SCOPE, "strategy_modes": STRATEGY_MODES,\n            "research_evidence": RESEARCH_EVIDENCE}
+            "scheduler_interval_seconds": SCAN_INTERVAL_SECONDS,
+            "market_scope": MARKET_SCOPE, "strategy_modes": STRATEGY_MODES,
+            "research_evidence": RESEARCH_EVIDENCE}
 
 @app.get("/watchlist")
 async def get_watchlist():
-    return {"market_scope": MARKET_SCOPE, "symbols": watchlist(),\n            "strategy_modes": STRATEGY_MODES, "research_evidence": RESEARCH_EVIDENCE}
+    return {"market_scope": MARKET_SCOPE, "symbols": watchlist(),
+            "strategy_modes": STRATEGY_MODES, "research_evidence": RESEARCH_EVIDENCE}
 
 @app.get("/quotes/latest")
 async def get_latest_quotes():
