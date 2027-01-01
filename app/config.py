@@ -12,6 +12,9 @@ def _int(name: str, default: int) -> int:
     except ValueError:
         return default
 
+def _csv(name: str, default: str) -> list[str]:
+    return [item.strip().lower() for item in os.getenv(name, default).split(",") if item.strip()]
+
 def watchlist() -> list[str]:
     raw = os.getenv("WATCHLIST", "AAPL,MSFT,NVDA")
     return [item.strip().upper() for item in raw.split(",") if item.strip()]
@@ -27,3 +30,12 @@ ALERT_THRESHOLD_PERCENT = abs(_float("ALERT_THRESHOLD_PERCENT", 2.0))
 ALERT_COOLDOWN_MINUTES = max(1, _int("ALERT_COOLDOWN_MINUTES", 60))
 API_ACCESS_TOKEN = os.getenv("API_ACCESS_TOKEN", "")
 APP_ENV = os.getenv("APP_ENV", "production")
+
+# Research scope only: no exchange order routing is enabled.
+MARKET_SCOPE = os.getenv("MARKET_SCOPE", "US").strip().upper()
+STRATEGY_MODES = _csv(
+    "STRATEGY_MODES", "momentum,breakout,reversal,mean_reversion"
+)
+RESEARCH_EVIDENCE = _csv(
+    "RESEARCH_EVIDENCE", "white_papers,academic_studies,market_data"
+)
