@@ -8,6 +8,10 @@ The deployed service monitors configured symbols through Twelve Data, stores quo
 
 **Not implemented:** autonomous trading, broker connectivity, order placement, portfolio execution, strategy backtesting, or multi-provider failover. The dashboard is decision-support infrastructure, not an execution platform.
 
+## Approved market and research configuration
+
+The initial research scope is US equities listed on NYSE/NASDAQ, with a deliberately small pilot watchlist (`AAPL,MSFT,NVDA`). Strategy research compares momentum, breakout, reversal and mean-reversion approaches. Evidence combines white papers, academic studies and timestamped market data. These are research settings, not live trading permissions. Confirm Twelve Data intraday-history access, symbol entitlements and request quotas before expanding the watchlist. See the [US intraday implementation plan](docs/us-intraday-implementation-plan.md) for the staged build, validation requirements and acceptance gates.
+
 ## Research Skills
 
 - [Global market scan](skills/global-market-scan/SKILL.md)
@@ -60,7 +64,10 @@ No Railway volume is required for initial deployment. The default SQLite path is
 | `TELEGRAM_BOT_TOKEN` | Telegram bot token |
 | `TELEGRAM_CHAT_ID` | Destination chat or channel ID |
 | `API_ACCESS_TOKEN` | Protects the manual scan endpoint |
-| `WATCHLIST` | Comma-separated provider-supported symbols |
+| `MARKET_SCOPE` | Research market scope; initially `US` |
+| `WATCHLIST` | Comma-separated provider-supported symbols; initial pilot `AAPL,MSFT,NVDA` |
+| `STRATEGY_MODES` | Strategy families to research: momentum, breakout, reversal, mean reversion |
+| `RESEARCH_EVIDENCE` | Evidence classes: white papers, academic studies and market data |
 | `SCAN_INTERVAL_SECONDS` | Poll interval; minimum 60 seconds |
 | `ALERT_THRESHOLD_PERCENT` | Absolute percentage move that triggers an alert |
 | `ALERT_COOLDOWN_MINUTES` | Per-symbol alert cooldown |
